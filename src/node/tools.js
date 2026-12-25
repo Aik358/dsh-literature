@@ -23,11 +23,8 @@ function textResult(value) {
 
 /**
  * Tool definitions. Kept as a factory so the surface can be MOUNTED and
- * UNMOUNTED at runtime — see src/node/activation.js. Tools are absent by
- * default: someone debugging a segfault should never see literature tools in
- * the model's tool list, and a permanent registration costs context on every
- * turn. They appear when the user opens the panel or sends a clearly
- * literature-flavoured message, then retire after an idle timeout.
+ * UNMOUNTED at runtime — see src/node/activation.js. Tools are permanently resident from plugin startup until plugin disposal
+ * (v0.3.7: no idle-timeout retirement and no intent-driven unmount).
  */
 function toolDefs(ctx) {
   return [lookupTool(), searchTool(), getTool(), citeTool(), noteTool(), statusTool(), saveTool(), figureTool(ctx), deepreadTool(), profileTool()]

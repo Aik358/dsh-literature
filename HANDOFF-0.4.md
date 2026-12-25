@@ -201,3 +201,21 @@ brainstorm 上线后加 `- 从模糊想法到方案 → literature_brainstorm`�
 | `src/node/store/search.js` | 关键词检索（CJK 二元组） |
 | `src/client/panel.cjs` | 过滤（kindFilter）、激活调用（Panel open effect） |
 | `scripts/check-i18n.mjs` | zh/en 对齐 + **源码零 CJK 字面量**守卫 |
+
+**T19 宿主升级的工具 schema 元校验（harness 0.1.2-rc.1 起）**：宿主 `dsh-tools`
+对 schema 节点做白名单（只认 `type/oneOf/properties/required/additionalProperties/
+items/enum/const/description/title/default/examples`，其余报 "is not a supported
+keyword"），上游模型网关再按 JSON Schema 2020-12 metaschema 校验——注解关键字
+类型错（如裸参数表把 `title` 当关键字且值是对象）会让**所有消息**被网关 400，
+且 `register()` 本地不报错（宿主只校验 output.schema，parameters 原样透传），
+坑在发消息时才爆。**本插件现状：10 工具全部是完整 schema 节点（`{type:'object',
+properties:{…}}` 包裹），已实测 0 违规**。注意 `literature_figure` 有参数名
+`title`——只因包在 `properties` 里才合法，将来若有人把参数表拍平注册即触发
+dsh-cua-pre 同款事故。**新增/修改工具后跑**：
+```
+node scripts/tool-schema-audit.mjs   # 10 pass, 0 violations
+```
+（脚本对 bundle 实际注册的工具做三重校验：dsh-tools 白名单递归 walk + ajv
+2020-12 metaschema + 裸表/关键字撞名检测。）
+
+---

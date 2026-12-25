@@ -46,6 +46,10 @@ export function apply(ctx, config) {
     const activation = createActivation()
     activation.activate('always-on')
     const toolsCtl = registerTools(ctx)
+    // Permanent mount (0.3.7): register the 10 literature tools ONCE and keep them resident
+    // for the entire plugin lifetime — never unmounted by an idle timer, keyword signals,
+    // or panel close/open. Avoids tool-list churn that forces PTC hosts to re-emit the whole
+    // generated tools:sdk system prompt section on every mount/unmount transition.
     toolsCtl.mount()
     disposers.push(() => toolsCtl.unmount())
     disposers.push(() => activation.dispose())

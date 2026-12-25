@@ -10,12 +10,11 @@
  *   2. the user sends a message with clear literature intent ("帮我在网上搜集
  *      文献", "准备组会", "这篇论文的结论是…")
  *
- * Once active the tools stay mounted for a while, then retire on an idle
- * timeout. Detection is deliberately conservative: a false positive interrupts
+ * Since v0.3.7 tools are permanently resident (index.js mounts them once and only
+ * unmounts on plugin disposal); this state never auto-expires via an idle timer. Detection is deliberately conservative: a false positive interrupts
  * someone who is writing code, which costs far more than a missed activation.
  */
 
-const IDLE_TIMEOUT_MS = 30 * 60 * 1000
 
 /**
  * Strong signals — any single hit activates. These are words that essentially
@@ -85,69 +84,31 @@ export function detectIntent(text) {
  * Tracks whether the tool surface should be mounted, and notifies listeners
  * on transitions so the caller can register / dispose the tools.
  */
-export function createActivation({ idleTimeoutMs = IDLE_TIMEOUT_MS } = {}) {
+export function createActivation() {
   const listeners = new Set()
   let active = false
   let reason = ''
-  let timer = null
   let lastActivityAt = 0
-
   function emit(next) {
     active = next
     for (const fn of listeners) {
-      try {
-        fn({ active, reason })
-      } catch {
-        /* listener gone */
-      }
+      try { fn({ active, reason }) } catch { /* listener gone */ }
     }
   }
-
-  function clearTimer() {
-    if (timer) {
-      clearTimeout(timer)
-      timer = null
-    }
-  }
-
-  function armIdle() {
-    clearTimer()
-    timer = setTimeout(() => {
-      if (!active) return
-      reason = 'idle-timeout'
-      emit(false)
-    }, idleTimeoutMs)
-    // Never hold the host process open just for this timer.
-    timer.unref?.()
-  }
-
   return {
-    /** Mount the tools. Safe to call repeatedly — it just refreshes the idle timer. */
+    /** Positive activity signal only: NEVER arms an idle timer or auto-deactivates. */
     activate(why = 'manual') {
       lastActivityAt = Date.now()
-      if (!active) {
-        reason = why
-        emit(true)
-      }
-      armIdle()
+      if (!active) { reason = why; emit(true) }
     },
+    /** Explicit manual deactivation (index.js never calls it for tool lifetime). */
     deactivate(why = 'manual') {
-      clearTimer()
-      if (active) {
-        reason = why
-        emit(false)
-      }
+      if (active) { reason = why; emit(false) }
     },
-    onTransition(fn) {
-      listeners.add(fn)
-      return () => listeners.delete(fn)
-    },
+    onTransition(fn) { listeners.add(fn); return () => listeners.delete(fn) },
     isActive: () => active,
     reason: () => reason,
     lastActivityAt: () => lastActivityAt,
-    dispose() {
-      clearTimer()
-      listeners.clear()
-    },
+    dispose() { listeners.clear() },
   }
 }
